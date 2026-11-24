@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { visibleExercises, courseAvailable, visibleCoursePresets, getEnv, setEnv } from '../js/lib/env.js';
+import { visibleExercises, courseAvailable, visibleCoursePresets, getEnv } from '../js/lib/env.js';
 
 const EX = [
   { id: 'a', name: 'ベンチプレス', homeOk: false },
@@ -48,36 +48,14 @@ test('visibleCoursePresets keeps only the presets for the env', () => {
   assert.deepEqual(visibleCoursePresets(presets, 'gym').map((p) => p.name), ['A']);
 });
 
-test('getEnv falls back to gym when localStorage throws', () => {
-  withLocalStorage({ getItem() { throw new Error('blocked'); } }, () => {
-    assert.equal(getEnv(), 'gym');
-  });
-});
-
-test('getEnv defaults to gym when nothing is stored', () => {
-  withLocalStorage({ getItem: () => null }, () => {
-    assert.equal(getEnv(), 'gym');
-  });
-});
-
-test('setEnv and getEnv round-trip, and unknown values collapse to gym', () => {
-  const store = new Map();
-  const stub = {
-    getItem: (k) => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => { store.set(k, String(v)); },
-  };
-  withLocalStorage(stub, () => {
-    setEnv('home');
+test('getEnv returns home even when gym was stored', () => {
+  withLocalStorage({ getItem: () => 'gym' }, () => {
     assert.equal(getEnv(), 'home');
-    setEnv('gym');
-    assert.equal(getEnv(), 'gym');
-    store.set('training_env', 'bogus');
-    assert.equal(getEnv(), 'gym');
   });
 });
 
-test('setEnv does not throw when localStorage is unavailable', () => {
-  withLocalStorage({ setItem() { throw new Error('quota'); } }, () => {
-    assert.doesNotThrow(() => setEnv('home'));
+test('getEnv returns home when localStorage throws', () => {
+  withLocalStorage({ getItem() { throw new Error('blocked'); } }, () => {
+    assert.equal(getEnv(), 'home');
   });
 });

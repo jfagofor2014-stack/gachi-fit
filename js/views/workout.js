@@ -43,7 +43,6 @@ export async function renderWorkout(el, navigate, opts = {}) {
   const exercises = visibleExercises(allExercises, env);
   const allSets = await getAll('sets');
   const prs = computePRs(allSets);
-  const places = await getAll('places');
   const courses = (await getAll('courses')).filter((c) => courseAvailable(c, allExercises, env));
   const bodyWeightNow = latestBodyWeight(await getAll('bodyWeights'));
   const todayWorkout = (await getAll('workouts')).find((w) => w.date === todayStr());
@@ -78,12 +77,7 @@ export async function renderWorkout(el, navigate, opts = {}) {
     </details>
 
     <details class="card fold">
-      <summary><strong>場所・時間</strong></summary>
-      <div class="field mt-2"><label>場所</label>
-        <select id="w-place" class="input">
-          <option value="">未選択</option>
-          ${places.map((p) => `<option value="${p.id}" ${todayWorkout && todayWorkout.placeId === p.id ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
-        </select></div>
+      <summary><strong>時間</strong></summary>
       <div class="row">
         <div class="field"><label>開始</label>
           <input id="w-start" type="time" class="input" value="${todayWorkout && todayWorkout.startTime ? todayWorkout.startTime : ''}" /></div>
@@ -96,11 +90,6 @@ export async function renderWorkout(el, navigate, opts = {}) {
     </details>
 
     ${intervalBarHtml(defaultSec)}`;
-
-  // 場所
-  el.querySelector('#w-place').addEventListener('change', async (e) => {
-    await patchTodayWorkout({ placeId: e.target.value || null });
-  });
 
   // トレーニング時間（開始〜終了の手入力）
   async function saveTimeRange() {

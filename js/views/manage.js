@@ -1,12 +1,10 @@
 import { renderExercises } from './exercises.js';
 import { renderCourses } from './courses.js';
-import { renderPlaces } from './places.js';
 import { renderSettings } from './settings.js';
 
 const SECTIONS = [
   { key: 'exercises', label: '種目', render: renderExercises },
   { key: 'courses', label: 'コース', render: renderCourses },
-  { key: 'places', label: '場所', render: renderPlaces },
   { key: 'settings', label: '設定', render: renderSettings },
 ];
 

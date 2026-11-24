@@ -7,7 +7,7 @@ const ASSETS = [
   'js/views/home.js', 'js/views/workout.js', 'js/views/workout/interval-bar.js', 'js/views/workout/exercise-panel.js', 'js/views/workout/current-set.js', 'js/views/workout/exercise-sheet.js', 'js/views/exercises.js', 'js/views/analysis.js',
   'js/views/history.js', 'js/views/insights.js', 'js/views/settings.js',
   'js/views/body.js', 'js/views/components.js', 'js/views/set-editor.js', 'js/views/plan-editor.js', 'js/views/calendar.js',
-  'js/views/manage.js', 'js/views/courses.js', 'js/views/places.js', 'js/views/creature.js',
+  'js/views/manage.js', 'js/views/courses.js', 'js/views/creature.js',
   'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 
