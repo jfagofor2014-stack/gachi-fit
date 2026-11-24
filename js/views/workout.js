@@ -16,6 +16,8 @@ import { getWeightStep } from '../lib/prefs.js';
 import { loadLogState, saveLogState } from '../lib/logState.js';
 import { getEnv, visibleExercises, courseAvailable } from '../lib/env.js';
 import { latestBodyWeight } from '../lib/bodyweight.js';
+import { partCourse } from '../lib/rotation.js';
+import { categoryKey } from '../lib/volume.js';
 
 const todayStr = () => localDateStr();
 
@@ -315,8 +317,9 @@ export async function renderWorkout(el, navigate, opts = {}) {
     showContext();
   }
 
-  function openSheet() {
+  function openSheet(initialTab) {
     openExerciseSheet({
+      initialTab,
       exercises,
       usage: exerciseUsage(allSets, workouts, today),
       currentExerciseId: currentExId,
@@ -337,6 +340,12 @@ export async function renderWorkout(el, navigate, opts = {}) {
     const c = courses.find((x) => x.id === opts.initialCourseId);
     setCourse({ courseIds: c.exerciseIds, courseName: c.name });
   }
+  // ホームの「今日の部位」から来たら、その部位のコースを今日だけのコースとして持つ。なければ部位の種目で開く
+  const homePart = opts.initialPart || null;
+  const homePartCourse = homePart ? partCourse(courses, allExercises, homePart) : null;
+  if (homePartCourse) setCourse({ courseIds: homePartCourse.exerciseIds, courseName: homePartCourse.name });
+  const partExercises = homePart && !homePartCourse
+    ? exercises.filter((e) => categoryKey(e) === homePart) : [];
   showContext();
 
   // 開いたときの種目: 続いているドロップの種目 → ホームから来たコースの最初の未実施 → 今日最後に記録した種目
@@ -345,17 +354,19 @@ export async function renderWorkout(el, navigate, opts = {}) {
     ? allSets.filter((s) => s.workoutId === todayWorkoutId && visibleIds().includes(s.exerciseId))
       .sort((a, b) => b.createdAt - a.createdAt)[0]
     : null;
-  const fromHome = Boolean(opts.initialCourseId);
+  const fromHome = Boolean(opts.initialCourseId) || Boolean(homePartCourse);
   if (logState.superset && !supersetActive()) { logState.superset = null; saveLogState(logState); }
   const startExId =
     (supersetActive() ? logState.superset.exerciseIds[logState.superset.index] || logState.superset.exerciseIds[0] : null)
     || (logState.drop && visibleIds().includes(logState.drop.exerciseId) ? logState.drop.exerciseId : null)
     || (fromHome ? firstCourseExercise() : null)
+    || (partExercises.length ? sortByUsage(partExercises, exerciseUsage(allSets, workouts, today))[0].id : null)
     || (lastToday ? lastToday.exerciseId : null)
     || firstCourseExercise()
     || sortByUsage(exercises, exerciseUsage(allSets, workouts, today))[0].id;
   initIntervalBar(el, defaultSec);
   switchExercise(startExId);
+  if (partExercises.length) openSheet(homePart);
 
   await renderToday(el, allExercises, reloadAfterEdit);
 }

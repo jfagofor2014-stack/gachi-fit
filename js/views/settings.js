@@ -3,6 +3,7 @@ import { localDateStr } from '../lib/localdate.js';
 import { escapeHtml } from '../lib/html.js';
 import { isCrewConfigured, watchAuth, signIn, signOutCrew } from '../lib/crew.js';
 import { WEIGHT_STEPS, getWeightStep, setWeightStep } from '../lib/prefs.js';
+import { ROTATION_CHOICES, getRotation, setRotation } from '../lib/rotation.js';
 
 // 管理タブのセグメント切替で renderSettings が呼び直されるため、
 // 世代カウンタで古い購読を確実に破棄する
@@ -34,6 +35,13 @@ export async function renderSettings(el) {
       <div class="seg" id="s-step">
         ${WEIGHT_STEPS.map((v) => `<button type="button" data-step="${v}" class="${v === getWeightStep() ? 'sel' : ''}">${v}</button>`).join('')}
       </div>
+    </div>
+
+    <div class="card">
+      <strong>部位のローテーション</strong>
+      <p class="muted">タップで出し入れ（2部位以上）。上から順に回ります。</p>
+      <div id="s-rot-chips" class="rot-chips"></div>
+      <div id="s-rot-order"></div>
     </div>
 
     <div class="card">
@@ -84,6 +92,38 @@ export async function renderSettings(el) {
       setWeightStep(Number(b.dataset.step));
       el.querySelectorAll('#s-step button').forEach((x) => x.classList.toggle('sel', Number(x.dataset.step) === getWeightStep()));
     }));
+
+  function renderRotation() {
+    const rot = getRotation();
+    el.querySelector('#s-rot-chips').innerHTML = ROTATION_CHOICES.map((p) =>
+      `<button type="button" class="chip-tag rot-chip${rot.includes(p) ? ' sel' : ''}" data-rot="${p}" aria-pressed="${rot.includes(p)}">${p}</button>`).join('');
+    el.querySelector('#s-rot-order').innerHTML = rot.map((p, i) => `
+      <div class="list-item">
+        <span>${i + 1}. ${p}</span>
+        <span>
+          <button type="button" class="btn rot-move" data-up="${i}" aria-label="${p}を上へ" ${i === 0 ? 'disabled' : ''}>↑</button>
+          <button type="button" class="btn rot-move" data-down="${i}" aria-label="${p}を下へ" ${i === rot.length - 1 ? 'disabled' : ''}>↓</button>
+        </span>
+      </div>`).join('');
+    el.querySelectorAll('#s-rot-chips [data-rot]').forEach((b) => b.addEventListener('click', () => {
+      const cur = getRotation();
+      const p = b.dataset.rot;
+      if (cur.includes(p)) { if (cur.length <= 2) return; setRotation(cur.filter((x) => x !== p)); }
+      else setRotation([...cur, p]);
+      renderRotation();
+    }));
+    const move = (i, d) => {
+      const cur = getRotation();
+      const j = i + d;
+      if (j < 0 || j >= cur.length) return;
+      [cur[i], cur[j]] = [cur[j], cur[i]];
+      setRotation(cur);
+      renderRotation();
+    };
+    el.querySelectorAll('#s-rot-order [data-up]').forEach((b) => b.addEventListener('click', () => move(Number(b.dataset.up), -1)));
+    el.querySelectorAll('#s-rot-order [data-down]').forEach((b) => b.addEventListener('click', () => move(Number(b.dataset.down), 1)));
+  }
+  renderRotation();
 
   el.querySelector('#s-int-save').addEventListener('click', () => {
     const v = parseInt(el.querySelector('#s-int').value, 10);

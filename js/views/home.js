@@ -16,6 +16,7 @@ import { getEnv, visibleExercises, courseAvailable } from '../lib/env.js';
 import { registerHomeCoursePack } from '../lib/coursePresets.js';
 import { DEFAULT_EXERCISE_PRESETS } from '../lib/exercisePresets.js';
 import { renderCreatureCard } from './creature.js';
+import { renderTodaysPartCard } from './todays-part.js';
 
 // renderHome は再入し得る（app.js のタブハンドラが navigate を await しない）ため、
 // 世代カウンタで古い呼び出しの購読を確実に破棄する
@@ -86,6 +87,7 @@ export async function renderHome(el, navigate) {
 
   el.innerHTML = `
     <h2 class="view-title">ホーム</h2>
+    <div id="today-part-card"></div>
     <div id="creature-card"></div>
     ${suggestCard}
     <div id="crew-card"></div>
@@ -101,6 +103,7 @@ export async function renderHome(el, navigate) {
     </details>
     ${volCard}`;
 
+  renderTodaysPartCard(el.querySelector('#today-part-card'), { sets, workouts, exercises: allExercises, navigate });
   renderCreatureCard(el.querySelector('#creature-card'), { workouts, sets, exercises: allExercises })
     .catch(() => {});
 

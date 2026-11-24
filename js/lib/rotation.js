@@ -82,3 +82,14 @@ export function partCourse(courses, exercises, part) {
   matches.sort((a, b) => String(a.name).localeCompare(String(b.name), 'ja'));
   return matches[0] ?? null;
 }
+
+// 最後にやった日の相対表示（今日 / 昨日 / N日前 / まだ）。日付は端末のローカル日付
+export function relativeDayLabel(date, today) {
+  if (!date) return 'まだ';
+  const [y1, m1, d1] = date.split('-').map(Number);
+  const [y2, m2, d2] = today.split('-').map(Number);
+  const diff = Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
+  if (diff <= 0) return '今日';
+  if (diff === 1) return '昨日';
+  return `${diff}日前`;
+}

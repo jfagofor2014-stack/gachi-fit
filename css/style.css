@@ -204,3 +204,13 @@ body.has-interval-bar { padding-bottom: calc(170px + env(safe-area-inset-bottom)
 /* 意識ポイントは固定ヘッダーを高くしないよう1行に収め、はみ出す分は横にスクロール */
 #w-cues { white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
 #w-cues .chip { font-size: 11px; padding: 2px 8px; }
+
+/* 今日の部位カード・ローテーション設定 */
+.today-part .tp-title { font-size: 24px; margin-bottom: 8px; }
+.today-part .tp-title b { color: var(--accent); font-size: 30px; margin: 0 2px; }
+.today-part .tp-list { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 12px; color: var(--muted); font-size: 14px; }
+.today-part .tp-item.now { color: var(--accent); font-weight: 700; }
+.rot-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.rot-chips .rot-chip { margin: 0; font-size: 15px; min-height: 44px; min-width: 56px; }
+.rot-move { min-height: 44px; min-width: 44px; padding: 0 12px; }
+.rot-move:disabled { opacity: .35; }

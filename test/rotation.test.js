@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_ROTATION, ROTATION_CHOICES, lastTrainedByPart, todaysPart,
-  normalizeRotation, getRotation, setRotation, partCourse,
+  normalizeRotation, getRotation, setRotation, partCourse, relativeDayLabel,
 } from '../js/lib/rotation.js';
 
 const EX = [
@@ -123,4 +123,13 @@ test('partCourse picks a course made only of that part', () => {
   assert.equal(partCourse(courses, EX, '胸').name, '自宅 胸');
   assert.equal(partCourse(courses, EX, '背中').name, '自宅 背中');
   assert.equal(partCourse(courses, EX, '腕'), null);
+});
+
+test('relativeDayLabel: 今日/昨日/N日前/まだ', () => {
+  assert.equal(relativeDayLabel('2026-11-24', '2026-11-24'), '今日');
+  assert.equal(relativeDayLabel('2026-11-23', '2026-11-24'), '昨日');
+  assert.equal(relativeDayLabel('2026-11-21', '2026-11-24'), '3日前');
+  assert.equal(relativeDayLabel('2026-10-31', '2026-11-24'), '24日前');
+  assert.equal(relativeDayLabel(undefined, '2026-11-24'), 'まだ');
+  assert.equal(relativeDayLabel(null, '2026-11-24'), 'まだ');
 });
