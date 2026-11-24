@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   weekStart, addDays, daysLeftInWeek, stageFor, nextEvolutionIn, sessionMinutes, buildSessions,
-  progressExerciseIds, computeCreature, STAGE_NAMES,
+  progressExerciseIds, computeCreature, STAGE_NAMES, streakDays,
 } from '../js/lib/creature.js';
 
 const MIN = 60000;
@@ -402,4 +402,77 @@ test('computeCreature can come out ahead in a week with one qualifying day when 
 test('computeCreature rejects a malformed date instead of looping forever', () => {
   assert.throws(() => run([], { startWeek: '2026-10-05', today: '' }), /invalid date/);
   assert.throws(() => run([], { startWeek: 'abc', today: '2026-10-05' }), /invalid date/);
+});
+
+// ---- 毎日ルール（2026-11-23 の週から） ----
+
+const days = (dates, count) => dates.map((d) => mk(d, count));
+const D5 = ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27'];
+
+test('computeCreature uses the old rule before 2026-11-23 and the daily rule after', () => {
+  const items = [mk('2026-11-17', 8), mk('2026-11-19', 8), ...days(D5, 4)];
+  const c = run(items, { startWeek: '2026-11-16', today: '2026-11-30' });
+  assert.equal(c.weeks[0].rule, 'weekly');
+  assert.equal(c.weeks[0].goal, 2);
+  assert.equal(c.weeks[0].delta, 10);
+  assert.equal(c.weeks[1].rule, 'daily');
+  assert.equal(c.weeks[1].goal, 5);
+  assert.equal(c.weeks[1].qualified, 5);
+  assert.equal(c.weeks[1].delta, 10);
+  assert.equal(c.power, 30);
+});
+
+test('the daily rule counts a day with 4 sets but not 3', () => {
+  const items = [...days(D5.slice(0, 4), 4), mk('2026-11-27', 3)];
+  const c = run(items, { startWeek: '2026-11-23', today: '2026-11-30' });
+  assert.equal(c.weeks[0].qualified, 4);
+  assert.equal(c.weeks[0].delta, 0);
+  assert.equal(c.weeks[0].sessions.filter((s) => s.qualifies).length, 4);
+});
+
+test('the daily rule gives no bonus for 3-4 days and a bonus for 5', () => {
+  const base = mk('2026-11-17', 1, [{ exerciseId: 'e2', weight: 50, reps: 10 }]);
+  const pb = (d) => mk(d, 3, [{ exerciseId: 'e2', weight: 50, reps: 12 }]);
+  const four = run([base, pb(D5[0]), ...days(D5.slice(1, 4), 4)], { startWeek: '2026-11-16', today: '2026-11-30' });
+  assert.equal(four.weeks[1].delta, 0);
+  const five = run([base, pb(D5[0]), ...days(D5.slice(1, 5), 4)], { startWeek: '2026-11-16', today: '2026-11-30' });
+  assert.equal(five.weeks[1].delta, 12);
+});
+
+test('the daily rule loses 5 for 1-2 days and 15 for none', () => {
+  const two = run(days(D5.slice(0, 2), 4), { startWeek: '2026-11-23', today: '2026-11-30' });
+  assert.equal(two.weeks[0].delta, -5);
+  const zero = run([], { startWeek: '2026-11-23', today: '2026-11-30' });
+  assert.equal(zero.weeks[0].delta, -15);
+});
+
+test('mood under the daily rule', () => {
+  const at = (n, today = '2026-11-30') => run(days(D5.slice(0, n), 4), { startWeek: '2026-11-23', today }).mood;
+  assert.equal(at(4), 'normal');
+  assert.equal(at(5), 'genki');
+  assert.equal(at(2), 'shobori');
+  assert.equal(at(5, '2026-11-27'), 'genki');
+});
+
+test('streakDays counts back from today or yesterday', () => {
+  const sessions = (items) => run(items, { startWeek: '2026-11-16', today: '2026-11-24' }).weeks.flatMap((w) => w.sessions);
+  const s = sessions(days(['2026-11-22', '2026-11-23', '2026-11-24'], 4));
+  assert.equal(streakDays({ sessions: s, today: '2026-11-24', restWeeks: [] }), 3);
+  assert.equal(streakDays({ sessions: s, today: '2026-11-25', restWeeks: [] }), 3);
+  const s2 = sessions([mk('2026-11-22', 4), mk('2026-11-23', 3), mk('2026-11-24', 4)]);
+  assert.equal(streakDays({ sessions: s2, today: '2026-11-24', restWeeks: [] }), 1);
+  assert.equal(streakDays({ sessions: [], today: '2026-11-24', restWeeks: [] }), 0);
+});
+
+const REST_ITEMS = () => days(['2026-11-14', '2026-11-15', '2026-11-23', '2026-11-24'], 4);
+
+test('streakDays skips rest weeks', () => {
+  const c = run(REST_ITEMS(), { startWeek: '2026-11-09', restWeeks: ['2026-11-16'], today: '2026-11-24' });
+  const sessions = c.weeks.flatMap((w) => w.sessions);
+  assert.equal(streakDays({ sessions, today: '2026-11-24', restWeeks: ['2026-11-16'] }), 4);
+});
+
+test('computeCreature returns the streak', () => {
+  const c = run(REST_ITEMS(), { startWeek: '2026-11-09', restWeeks: ['2026-11-16'], today: '2026-11-24' });
+  assert.equal(c.streak, 4);
 });
