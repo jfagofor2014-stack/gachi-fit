@@ -150,6 +150,9 @@ body.has-interval-bar { padding-bottom: calc(170px + env(safe-area-inset-bottom)
 .creature-power-fill { height: 100%; background: var(--accent); border-radius: 999px; }
 .creature-week { margin-top: 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 700; }
 .creature-dots { letter-spacing: 4px; color: var(--accent); font-size: 20px; }
+.creature-day { display: inline-block; padding: 0 3px; margin: 0 1px; border-radius: 8px; border: 2px solid transparent; letter-spacing: 0; }
+.creature-day.today { border-color: var(--accent); }
+.creature-streak { margin-top: 8px; font-weight: 800; }
 .creature details { margin-top: 10px; }
 .creature summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
 .creature-week-row { padding: 10px 0; border-bottom: 1px solid #1f1f1f; }
