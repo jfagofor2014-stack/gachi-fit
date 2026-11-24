@@ -16,7 +16,7 @@ import { getWeightStep } from '../lib/prefs.js';
 import { loadLogState, saveLogState } from '../lib/logState.js';
 import { getEnv, visibleExercises, courseAvailable } from '../lib/env.js';
 import { latestBodyWeight } from '../lib/bodyweight.js';
-import { partCourse } from '../lib/rotation.js';
+import { partCourse, courseHasOtherPart } from '../lib/rotation.js';
 import { categoryKey } from '../lib/volume.js';
 
 const todayStr = () => localDateStr();
@@ -344,6 +344,10 @@ export async function renderWorkout(el, navigate, opts = {}) {
   const homePart = opts.initialPart || null;
   const homePartCourse = homePart ? partCourse(courses, allExercises, homePart) : null;
   if (homePartCourse) setCourse({ courseIds: homePartCourse.exerciseIds, courseName: homePartCourse.name });
+  // コースのない部位を始めるときは、その日に持っていた別の部位のコースを外す
+  if (homePart && !homePartCourse && courseHasOtherPart(logState.courseIds, allExercises, homePart)) {
+    setCourse({ courseIds: [], courseName: '' });
+  }
   const partExercises = homePart && !homePartCourse
     ? exercises.filter((e) => categoryKey(e) === homePart) : [];
   showContext();

@@ -93,3 +93,12 @@ export function relativeDayLabel(date, today) {
   if (diff === 1) return '昨日';
   return `${diff}日前`;
 }
+
+// コースの種目に、指定の部位ではないものが1つでも含まれるか（見つからない種目は無視）
+export function courseHasOtherPart(courseIds, exercises, part) {
+  const exById = new Map((exercises || []).map((e) => [e.id, e]));
+  return (courseIds || []).some((id) => {
+    const e = exById.get(id);
+    return e && categoryKey(e) !== part;
+  });
+}
