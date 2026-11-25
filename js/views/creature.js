@@ -48,7 +48,7 @@ function weekRowHtml(w) {
     : '記録なし';
   return `<div class="creature-week-row">
     <div class="list-item" style="border:none;padding:0">
-      <span><strong>${md(w.weekStart)}〜${md(addDays(w.weekStart, 6))}</strong> ${weekIcon(w)}</span>
+      <span><strong>${md(w.weekStart)}〜${md(addDays(w.weekStart, 6))}</strong>${w.rule === 'daily' ? '' : ' <span class="muted">（旧ルール）</span>'} ${weekIcon(w)}</span>
       <span class="muted">${deltaText(w)}</span>
     </div>
     <div class="muted">${escapeHtml(sessions)}</div>
