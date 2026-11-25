@@ -13,6 +13,10 @@ export const LOSS_ONE = 5;          // 1回だけの週の減少
 export const LOSS_ZERO = 15;        // 0回の週の減少
 export const BONUS_PER_EVENT = 2;   // 自己ベスト更新1種目あたりの加点
 export const MAX_EVENTS = 3;        // 1週に加点する更新種目数の上限
+export const DAILY_RULE_FROM = '2026-11-23'; // この週から「週5日トレーニング」のルール（それより前の週は旧ルールのまま）
+export const DAY_SETS = 4;          // 毎日ルールで「やった日」とみなす1日のセット数
+export const DAILY_GOAL_DAYS = 5;   // 毎日ルールで満点になる週の日数
+export const DAILY_KEEP_DAYS = 3;   // 毎日ルールで強さを維持できる週の日数
 export const BW_TOLERANCE = 3;      // 自重種目で「同じ重量以上」を判定するときの許容（kg）
 
 export const STAGE_NAMES = ['たまご', 'ベビー', 'こども', 'ヤング', 'マッスル', 'レジェンド'];
@@ -131,14 +135,37 @@ export function progressExerciseIds(datedSets, exercises, weekStartStr) {
 // 今週が目標達成済みなら元気。そうでなければ、直近の終了した非お休み週の結果で決める
 function moodFor(weeks) {
   const current = weeks[weeks.length - 1];
-  if (current.qualified >= WEEKLY_GOAL) return 'genki';
+  if (current.qualified >= current.goal) return 'genki';
   for (let i = weeks.length - 2; i >= 0; i--) {
     const w = weeks[i];
     if (w.rest) continue;
+    if (w.rule === 'daily') {
+      if (w.qualified >= DAILY_GOAL_DAYS) return 'genki';
+      return w.qualified >= DAILY_KEEP_DAYS ? 'normal' : 'shobori';
+    }
     if (w.qualified >= WEEKLY_GOAL) return 'genki';
     return w.qualified === 1 ? 'normal' : 'shobori';
   }
   return 'normal';
+}
+
+// 今日（まだなら昨日）から1日ずつさかのぼって、DAY_SETS 以上の日が続いた日数。
+// お休み週の日は数えずに飛ばす。sessions は buildSessions の返り値
+export function streakDays({ sessions, today, restWeeks = [] }) {
+  if (!sessions.length) return 0;
+  const bySet = new Map(sessions.map((s) => [s.date, s.sets]));
+  const earliest = sessions.reduce((m, s) => (s.date < m ? s.date : m), sessions[0].date);
+  const rest = new Set(restWeeks);
+  const done = (d) => (bySet.get(d) || 0) >= DAY_SETS;
+  let day = done(today) ? today : addDays(today, -1);
+  let n = 0;
+  while (day >= earliest) {
+    if (rest.has(weekStart(day))) { day = addDays(day, -1); continue; }
+    if (!done(day)) break;
+    n++;
+    day = addDays(day, -1);
+  }
+  return n;
 }
 
 // 履歴から、強さ・段階・気分と、週ごとの結果を計算する。
@@ -158,7 +185,10 @@ export function computeCreature({ workouts, sets, exercises, startWeek, restWeek
   let power = START_POWER;
   for (let ws = first; ws <= currentWeek; ws = addDays(ws, 7)) {
     const weekEnd = addDays(ws, 6);
-    const sessions = sessionsAll.filter((s) => s.date >= ws && s.date <= weekEnd);
+    const daily = ws >= DAILY_RULE_FROM;
+    const sessions = sessionsAll
+      .filter((s) => s.date >= ws && s.date <= weekEnd)
+      .map((s) => (daily ? { ...s, qualifies: s.sets >= DAY_SETS } : s));
     const qualified = sessions.filter((s) => s.qualifies).length;
     const closed = ws < currentWeek;
     const isRest = rest.has(ws);
@@ -167,13 +197,22 @@ export function computeCreature({ workouts, sets, exercises, startWeek, restWeek
     let delta = 0;
     if (closed && !isRest) {
       const bonus = Math.min(events.length, MAX_EVENTS) * BONUS_PER_EVENT;
-      if (qualified >= WEEKLY_GOAL) delta = GAIN_FULL + bonus;
+      if (daily) {
+        if (qualified >= DAILY_GOAL_DAYS) delta = GAIN_FULL + bonus;
+        else if (qualified >= DAILY_KEEP_DAYS) delta = 0;
+        else if (qualified >= 1) delta = -LOSS_ONE;
+        else delta = -LOSS_ZERO;
+      } else if (qualified >= WEEKLY_GOAL) delta = GAIN_FULL + bonus;
       else if (qualified === 1) delta = -LOSS_ONE + bonus;
       else delta = -LOSS_ZERO;
     }
     if (closed) power = Math.max(0, Math.min(100, power + delta));
-    weeks.push({ weekStart: ws, rest: isRest, closed, sessions, qualified, events, delta });
+    weeks.push({
+      weekStart: ws, rest: isRest, closed, sessions, qualified, events, delta,
+      rule: daily ? 'daily' : 'weekly', goal: daily ? DAILY_GOAL_DAYS : WEEKLY_GOAL,
+    });
   }
 
-  return { power, stage: stageFor(power), mood: moodFor(weeks), weeks, current: weeks[weeks.length - 1] };
+  const streak = streakDays({ sessions: sessionsAll, today, restWeeks });
+  return { power, stage: stageFor(power), mood: moodFor(weeks), weeks, current: weeks[weeks.length - 1], streak };
 }

@@ -19,10 +19,6 @@ body { padding-bottom: 72px; }
   padding: 10px 16px; border-bottom: 1px solid #222; }
 .logo { font-weight: 800; font-size: 20px; letter-spacing: .5px; }
 .accent { color: var(--accent); }
-.env-seg { display: flex; gap: 6px; flex: 0 0 auto; }
-.env-seg button { min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid #2c2c2c;
-  background: var(--surface-2); color: var(--muted); font-size: 14px; font-weight: 700; cursor: pointer; }
-.env-seg button.sel { background: var(--accent); color: #0a0a0a; border-color: var(--accent); }
 #view { padding: 16px; }
 h2.view-title { font-size: 22px; margin: 4px 0 16px; }
 .card { background: var(--surface); border: 1px solid #242424; border-radius: 14px;
@@ -150,6 +146,9 @@ body.has-interval-bar { padding-bottom: calc(170px + env(safe-area-inset-bottom)
 .creature-power-fill { height: 100%; background: var(--accent); border-radius: 999px; }
 .creature-week { margin-top: 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 700; }
 .creature-dots { letter-spacing: 4px; color: var(--accent); font-size: 20px; }
+.creature-day { display: inline-block; padding: 0 3px; margin: 0 1px; border-radius: 8px; border: 2px solid transparent; letter-spacing: 0; }
+.creature-day.today { border-color: var(--accent); }
+.creature-streak { margin-top: 8px; font-weight: 800; }
 .creature details { margin-top: 10px; }
 .creature summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
 .creature-week-row { padding: 10px 0; border-bottom: 1px solid #1f1f1f; }
@@ -205,3 +204,13 @@ body.has-interval-bar { padding-bottom: calc(170px + env(safe-area-inset-bottom)
 /* 意識ポイントは固定ヘッダーを高くしないよう1行に収め、はみ出す分は横にスクロール */
 #w-cues { white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
 #w-cues .chip { font-size: 11px; padding: 2px 8px; }
+
+/* 今日の部位カード・ローテーション設定 */
+.today-part .tp-title { font-size: 24px; margin-bottom: 8px; }
+.today-part .tp-title b { color: var(--accent); font-size: 30px; margin: 0 2px; }
+.today-part .tp-list { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 12px; color: var(--muted); font-size: 14px; }
+.today-part .tp-item.now { color: var(--accent); font-weight: 700; }
+.rot-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.rot-chips .rot-chip { margin: 0; font-size: 15px; min-height: 44px; min-width: 56px; }
+.rot-move { min-height: 44px; min-width: 44px; padding: 0 12px; }
+.rot-move:disabled { opacity: .35; }

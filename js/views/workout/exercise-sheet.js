@@ -7,13 +7,13 @@ const COURSE_TAB = '__course__';
 
 // 種目選択シート。部位タブ→種目タイルの2タップで選ぶ。exercises は絞り込み後の種目
 export function openExerciseSheet({
-  exercises, usage, currentExerciseId, suggest, courses, logState, onPick, onCourse, onStartSuperset,
+  exercises, usage, currentExerciseId, suggest, courses, logState, onPick, onCourse, onStartSuperset, initialTab,
 }) {
   const byId = new Map(exercises.map((e) => [e.id, e]));
   const parts = categoriesWithExercises(exercises, BODY_PARTS);
   const current = byId.get(currentExerciseId);
   let courseIds = logState.courseIds.filter((id) => byId.has(id));
-  let tab = current ? categoryKey(current) : parts[0];
+  let tab = parts.includes(initialTab) ? initialTab : (current ? categoryKey(current) : parts[0]);
   let picking = null; // スーパーセットを組んでいる間は選んだ種目IDの配列
 
   const sheet = document.createElement('div');

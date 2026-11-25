@@ -16,6 +16,8 @@ import { getWeightStep } from '../lib/prefs.js';
 import { loadLogState, saveLogState } from '../lib/logState.js';
 import { getEnv, visibleExercises, courseAvailable } from '../lib/env.js';
 import { latestBodyWeight } from '../lib/bodyweight.js';
+import { partCourse, courseHasOtherPart } from '../lib/rotation.js';
+import { categoryKey } from '../lib/volume.js';
 
 const todayStr = () => localDateStr();
 
@@ -43,7 +45,6 @@ export async function renderWorkout(el, navigate, opts = {}) {
   const exercises = visibleExercises(allExercises, env);
   const allSets = await getAll('sets');
   const prs = computePRs(allSets);
-  const places = await getAll('places');
   const courses = (await getAll('courses')).filter((c) => courseAvailable(c, allExercises, env));
   const bodyWeightNow = latestBodyWeight(await getAll('bodyWeights'));
   const todayWorkout = (await getAll('workouts')).find((w) => w.date === todayStr());
@@ -78,12 +79,7 @@ export async function renderWorkout(el, navigate, opts = {}) {
     </details>
 
     <details class="card fold">
-      <summary><strong>場所・時間</strong></summary>
-      <div class="field mt-2"><label>場所</label>
-        <select id="w-place" class="input">
-          <option value="">未選択</option>
-          ${places.map((p) => `<option value="${p.id}" ${todayWorkout && todayWorkout.placeId === p.id ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
-        </select></div>
+      <summary><strong>時間</strong></summary>
       <div class="row">
         <div class="field"><label>開始</label>
           <input id="w-start" type="time" class="input" value="${todayWorkout && todayWorkout.startTime ? todayWorkout.startTime : ''}" /></div>
@@ -96,11 +92,6 @@ export async function renderWorkout(el, navigate, opts = {}) {
     </details>
 
     ${intervalBarHtml(defaultSec)}`;
-
-  // 場所
-  el.querySelector('#w-place').addEventListener('change', async (e) => {
-    await patchTodayWorkout({ placeId: e.target.value || null });
-  });
 
   // トレーニング時間（開始〜終了の手入力）
   async function saveTimeRange() {
@@ -326,8 +317,9 @@ export async function renderWorkout(el, navigate, opts = {}) {
     showContext();
   }
 
-  function openSheet() {
+  function openSheet(initialTab) {
     openExerciseSheet({
+      initialTab,
       exercises,
       usage: exerciseUsage(allSets, workouts, today),
       currentExerciseId: currentExId,
@@ -348,6 +340,16 @@ export async function renderWorkout(el, navigate, opts = {}) {
     const c = courses.find((x) => x.id === opts.initialCourseId);
     setCourse({ courseIds: c.exerciseIds, courseName: c.name });
   }
+  // ホームの「今日の部位」から来たら、その部位のコースを今日だけのコースとして持つ。なければ部位の種目で開く
+  const homePart = opts.initialPart || null;
+  const homePartCourse = homePart ? partCourse(courses, allExercises, homePart) : null;
+  if (homePartCourse) setCourse({ courseIds: homePartCourse.exerciseIds, courseName: homePartCourse.name });
+  // コースのない部位を始めるときは、その日に持っていた別の部位のコースを外す
+  if (homePart && !homePartCourse && courseHasOtherPart(logState.courseIds, allExercises, homePart)) {
+    setCourse({ courseIds: [], courseName: '' });
+  }
+  const partExercises = homePart && !homePartCourse
+    ? exercises.filter((e) => categoryKey(e) === homePart) : [];
   showContext();
 
   // 開いたときの種目: 続いているドロップの種目 → ホームから来たコースの最初の未実施 → 今日最後に記録した種目
@@ -356,17 +358,19 @@ export async function renderWorkout(el, navigate, opts = {}) {
     ? allSets.filter((s) => s.workoutId === todayWorkoutId && visibleIds().includes(s.exerciseId))
       .sort((a, b) => b.createdAt - a.createdAt)[0]
     : null;
-  const fromHome = Boolean(opts.initialCourseId);
+  const fromHome = Boolean(opts.initialCourseId) || Boolean(homePartCourse);
   if (logState.superset && !supersetActive()) { logState.superset = null; saveLogState(logState); }
   const startExId =
     (supersetActive() ? logState.superset.exerciseIds[logState.superset.index] || logState.superset.exerciseIds[0] : null)
     || (logState.drop && visibleIds().includes(logState.drop.exerciseId) ? logState.drop.exerciseId : null)
     || (fromHome ? firstCourseExercise() : null)
+    || (partExercises.length ? sortByUsage(partExercises, exerciseUsage(allSets, workouts, today))[0].id : null)
     || (lastToday ? lastToday.exerciseId : null)
     || firstCourseExercise()
     || sortByUsage(exercises, exerciseUsage(allSets, workouts, today))[0].id;
   initIntervalBar(el, defaultSec);
   switchExercise(startExId);
+  if (partExercises.length) openSheet(homePart);
 
   await renderToday(el, allExercises, reloadAfterEdit);
 }
