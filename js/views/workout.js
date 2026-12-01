@@ -1,7 +1,7 @@
 import { getAll, put, remove, uid } from '../db.js';
 import { estimate1RM, computePRs } from '../lib/calc.js';
 import { formatMinutes } from '../lib/duration.js';
-import { durationMinutes, effectiveTimeRange, durationLineText } from '../lib/timerange.js';
+import { durationMinutes, autoTimeRange, effectiveTimeRange, durationLineText } from '../lib/timerange.js';
 import { localDateStr } from '../lib/localdate.js';
 import { groupConsecutiveSets } from '../lib/groupSets.js';
 import { escapeHtml } from '../lib/html.js';
@@ -96,17 +96,18 @@ export async function renderWorkout(el, navigate, opts = {}) {
   // トレーニング時間。手入力があればそれ、なければ今日のセットの記録時刻から自動
   // 最新の今日の workout は patchTodayWorkout の返り値で持つ（画面を開いたときの todayWorkout は古くなる）
   let timeWorkout = todayWorkout || null;
+  let todayWorkoutId = todayWorkout ? todayWorkout.id : null;
   const startInput = el.querySelector('#w-start');
   const endInput = el.querySelector('#w-end');
   const durBox = el.querySelector('#w-dur');
 
   // withInputs: 開始・終了の入力欄も書き換える（操作中の欄は触らない）
-  function refreshTimeFold(withInputs = true) {
+  function refreshTimeFold(withInputs = true, force = false) {
     const todaySets = todayWorkoutId ? allSets.filter((s) => s.workoutId === todayWorkoutId) : [];
     const range = effectiveTimeRange(timeWorkout, todaySets);
     if (withInputs) {
-      if (document.activeElement !== startInput) startInput.value = range ? range.startTime : '';
-      if (document.activeElement !== endInput) endInput.value = range ? range.endTime : '';
+      if (force || document.activeElement !== startInput) startInput.value = range ? range.startTime : '';
+      if (force || document.activeElement !== endInput) endInput.value = range ? range.endTime : '';
     }
     durBox.innerHTML = `<span>${escapeHtml(durationLineText(range, formatMinutes))}</span>`
       + (range && range.manual ? ' <button type="button" class="btn" data-time-reset>自動に戻す</button>' : '');
@@ -116,7 +117,13 @@ export async function renderWorkout(el, navigate, opts = {}) {
     const start = startInput.value;
     const end = endInput.value;
     const mins = durationMinutes(start, end);
-    const w = await patchTodayWorkout({ startTime: start, endTime: end, durationSec: mins * 60 });
+    // 時刻ホイールを回して元の値に戻しただけなら、手入力として固定せず自動のままにする
+    const todaySets = todayWorkoutId ? allSets.filter((s) => s.workoutId === todayWorkoutId) : [];
+    const auto = autoTimeRange(todaySets);
+    const sameAsAuto = auto && start === auto.startTime && end === auto.endTime;
+    const w = await patchTodayWorkout(sameAsAuto
+      ? { startTime: '', endTime: '', durationSec: 0 }
+      : { startTime: start, endTime: end, durationSec: mins * 60 });
     if (w.date === todayStr()) timeWorkout = w;
     // 片方だけ入力中でも、入力欄は書き換えない
     refreshTimeFold(false);
@@ -127,7 +134,7 @@ export async function renderWorkout(el, navigate, opts = {}) {
     if (!e.target.closest('[data-time-reset]')) return;
     const w = await patchTodayWorkout({ startTime: '', endTime: '', durationSec: 0 });
     if (w.date === todayStr()) timeWorkout = w;
-    refreshTimeFold(true);
+    refreshTimeFold(true, true);
   });
 
   // 感想
@@ -140,7 +147,6 @@ export async function renderWorkout(el, navigate, opts = {}) {
   // ---- 1セットずつ記録する ----
   let today = todayStr();
   let workouts = await getAll('workouts');
-  let todayWorkoutId = todayWorkout ? todayWorkout.id : null;
   const logState = loadLogState(today);
   let currentExId = null;
   let busy = false;

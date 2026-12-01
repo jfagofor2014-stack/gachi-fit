@@ -15,11 +15,13 @@ export function autoTimeRange(sets) {
   if (!times.length) return null;
   const first = Math.min(...times);
   const last = Math.max(...times);
-  const hm = (t) => {
-    const d = new Date(t);
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  };
-  return { startTime: hm(first), endTime: hm(last), durationSec: Math.floor((last - first) / 60000) * 60 };
+  // 所要は表示する HH:MM（端末のローカル時刻）の差にそろえる
+  const parts = (t) => { const d = new Date(t); return [d.getHours(), d.getMinutes()]; };
+  const hm = ([h, m]) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  const a = parts(first);
+  const b = parts(last);
+  const diffMin = (b[0] * 60 + b[1]) - (a[0] * 60 + a[1]);
+  return { startTime: hm(a), endTime: hm(b), durationSec: diffMin > 0 ? diffMin * 60 : 0 };
 }
 
 // 手入力（durationSec > 0）があればそれを、なければ自動の値を返す。どちらもなければ null

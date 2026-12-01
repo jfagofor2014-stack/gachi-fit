@@ -40,3 +40,15 @@ test('durationLineText: 自動・手入力・なし', () => {
   assert.equal(durationLineText(null, f), '所要: —');
   assert.equal(durationLineText({ durationSec: 0, manual: false }, f), '所要: —');
 });
+
+test('autoTimeRange: 所要は表示される分（HH:MM）の差と一致する', () => {
+  assert.deepEqual(autoTimeRange([{ createdAt: at(22, 23, 50) }, { createdAt: at(22, 41, 10) }]),
+    { startTime: '22:23', endTime: '22:41', durationSec: 18 * 60 });
+  assert.deepEqual(autoTimeRange([{ createdAt: at(22, 23, 50) }, { createdAt: at(22, 24, 10) }]),
+    { startTime: '22:23', endTime: '22:24', durationSec: 60 });
+});
+
+test('autoTimeRange: 数値でない・0 の createdAt は無視する', () => {
+  const r = autoTimeRange([{ createdAt: 'x' }, { createdAt: NaN }, { createdAt: 0 }, { createdAt: at(8, 0) }]);
+  assert.deepEqual(r, { startTime: '08:00', endTime: '08:00', durationSec: 0 });
+});
