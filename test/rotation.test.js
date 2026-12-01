@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_ROTATION, ROTATION_CHOICES, lastTrainedByPart, todaysPart,
-  normalizeRotation, getRotation, setRotation, partCourse, relativeDayLabel, courseHasOtherPart,
+  normalizeRotation, isValidRotation, getRotation, setRotation, partCourse, relativeDayLabel, courseHasOtherPart,
 } from '../js/lib/rotation.js';
 
 const EX = [
@@ -130,6 +130,7 @@ test('relativeDayLabel: 今日/昨日/N日前/まだ', () => {
   assert.equal(relativeDayLabel('2026-11-23', '2026-11-24'), '昨日');
   assert.equal(relativeDayLabel('2026-11-21', '2026-11-24'), '3日前');
   assert.equal(relativeDayLabel('2026-10-31', '2026-11-24'), '24日前');
+  assert.equal(relativeDayLabel('2026-11-25', '2026-11-24'), '今日');
   assert.equal(relativeDayLabel(undefined, '2026-11-24'), 'まだ');
   assert.equal(relativeDayLabel(null, '2026-11-24'), 'まだ');
 });
@@ -140,4 +141,24 @@ test('courseHasOtherPart: 別の部位の種目を含むか', () => {
   assert.equal(courseHasOtherPart(['a'], EX, '腕'), false);
   assert.equal(courseHasOtherPart([], EX, '腕'), false);
   assert.equal(courseHasOtherPart(['zzz'], EX, '腕'), false);
+});
+
+test('getRotation returns a fresh array each time', () => {
+  withLocalStorage(memStorage(), () => {
+    const a = getRotation();
+    a.reverse();
+    assert.deepEqual(getRotation(), ['胸', '肩', '背中', '腕']);
+    assert.deepEqual([...DEFAULT_ROTATION], ['胸', '肩', '背中', '腕']);
+    assert.ok(Object.isFrozen(DEFAULT_ROTATION));
+    const v = ['背中', '胸'];
+    assert.notEqual(normalizeRotation(v), v);
+  });
+});
+
+test('isValidRotation', () => {
+  assert.equal(isValidRotation(['胸', '肩']), true);
+  assert.equal(isValidRotation(['胸']), false);
+  assert.equal(isValidRotation(['胸', '胸']), false);
+  assert.equal(isValidRotation(['胸', 'その他']), false);
+  assert.equal(isValidRotation(null), false);
 });
