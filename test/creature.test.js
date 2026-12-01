@@ -476,3 +476,13 @@ test('computeCreature returns the streak', () => {
   const c = run(REST_ITEMS(), { startWeek: '2026-11-09', restWeeks: ['2026-11-16'], today: '2026-11-24' });
   assert.equal(c.streak, 4);
 });
+
+test('streakDays does not count days before the start week', () => {
+  const dates = ['2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24'];
+  const items = days(dates, 4);
+  const c = run(items, { startWeek: '2026-11-23', today: '2026-11-24' });
+  assert.equal(c.streak, 2);
+  const sessions = buildSessions(...Object.values(build(items)));
+  assert.equal(streakDays({ sessions, today: '2026-11-24', restWeeks: [] }), 5);
+  assert.equal(streakDays({ sessions, today: '2026-11-24', restWeeks: [], from: '2026-11-23' }), 2);
+});
