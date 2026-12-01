@@ -30,3 +30,9 @@ export function effectiveTimeRange(workout, sets) {
   const auto = autoTimeRange(sets);
   return auto ? { ...auto, manual: false } : null;
 }
+
+// 「所要」の行の文言。range は effectiveTimeRange の結果（null可）。formatMin は秒→文字列
+export function durationLineText(range, formatMin) {
+  if (!range || !(range.durationSec > 0)) return '所要: —';
+  return `所要: ${formatMin(range.durationSec)}（${range.manual ? '手入力' : '記録から自動'}）`;
+}

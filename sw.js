@@ -1,4 +1,4 @@
-const CACHE = 'gachi-fit-v32';
+const CACHE = 'gachi-fit-v33';
 const ASSETS = [
   '.', 'index.html', 'css/style.css',
   'js/app.js', 'js/db.js', 'js/timer.js',

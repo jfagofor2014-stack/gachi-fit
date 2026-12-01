@@ -2,6 +2,7 @@ import { getAll, get, put, remove, uid } from '../db.js';
 import { computePRs } from '../lib/calc.js';
 import { daysUntil } from '../lib/countdown.js';
 import { formatMinutes } from '../lib/duration.js';
+import { effectiveTimeRange } from '../lib/timerange.js';
 import { escapeHtml } from '../lib/html.js';
 import { renderCalendar } from './calendar.js';
 import { openSetEditor } from './set-editor.js';
@@ -206,9 +207,10 @@ async function renderDayDetail(box, date, { exercises, nameOf }) {
     const place = (await getAll('places')).find((p) => p.id === workout.placeId);
     placeName = place ? place.name : '';
   }
+  const timeRange = effectiveTimeRange(workout, sets);
   const meta = [
     placeName ? `場所: ${escapeHtml(placeName)}` : '',
-    workout.durationSec ? `時間: ${formatMinutes(workout.durationSec)}` : '',
+    timeRange && timeRange.durationSec > 0 ? `時間: ${formatMinutes(timeRange.durationSec)}` : '',
   ].filter(Boolean).join(' / ');
 
   const rows = sets.map((s) => `<div class="list-item">
@@ -263,6 +265,7 @@ async function renderDayDetail(box, date, { exercises, nameOf }) {
 function buildDayData(date, workout, sets, exercises, placeName, logs) {
   const exById = Object.fromEntries(exercises.map((e) => [e.id, e]));
   const wkById = { [workout.id]: workout };
+  const timeRange = effectiveTimeRange(workout, sets);
   const volRaw = categoryVolumeForDate(sets, exById, wkById, date);
   const volume = {};
   for (const [c, v] of Object.entries(volRaw)) volume[c] = Math.round(v);
@@ -283,7 +286,7 @@ function buildDayData(date, workout, sets, exercises, placeName, logs) {
   return {
     date,
     place: placeName || '',
-    durationMin: workout.durationSec ? Math.round(workout.durationSec / 60) : 0,
+    durationMin: timeRange && timeRange.durationSec > 0 ? Math.round(timeRange.durationSec / 60) : 0,
     note: workout.note || '',
     volume,
     exercises: exercisesData,

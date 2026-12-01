@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { durationMinutes, autoTimeRange, effectiveTimeRange } from '../js/lib/timerange.js';
+import { durationMinutes, autoTimeRange, effectiveTimeRange, durationLineText } from '../js/lib/timerange.js';
 
 test('durationMinutes computes minute difference', () => {
   assert.equal(durationMinutes('09:00', '10:30'), 90);
@@ -31,4 +31,12 @@ test('effectiveTimeRange prefers manual input', () => {
   assert.deepEqual(effectiveTimeRange({ startTime: '', endTime: '', durationSec: 0 }, sets),
     { startTime: '07:00', endTime: '07:15', durationSec: 900, manual: false });
   assert.equal(effectiveTimeRange(null, []), null);
+});
+
+test('durationLineText: 自動・手入力・なし', () => {
+  const f = (s) => `${Math.round(s / 60)}分`;
+  assert.equal(durationLineText({ durationSec: 1140, manual: false }, f), '所要: 19分（記録から自動）');
+  assert.equal(durationLineText({ durationSec: 2400, manual: true }, f), '所要: 40分（手入力）');
+  assert.equal(durationLineText(null, f), '所要: —');
+  assert.equal(durationLineText({ durationSec: 0, manual: false }, f), '所要: —');
 });
