@@ -97,7 +97,7 @@ export async function renderCreatureCard(box, { workouts, sets, exercises, silen
     const done = new Set(cur.sessions.filter((s) => s.qualifies).map((s) => s.date));
     dotsHtml = Array.from({ length: 7 }, (_, i) => {
       const d = addDays(cur.weekStart, i);
-      return `<span class="creature-day${d === today ? ' today' : ''}">${done.has(d) ? '●' : '○'}</span>`;
+      return `<span class="creature-day${d === today ? ' today' : ''}"><span class="cd-dot">${done.has(d) ? '●' : '○'}</span><span class="cd-wd">${'月火水木金土日'[i]}</span></span>`;
     }).join('');
   } else {
     dotsHtml = Array.from({ length: cur.goal }, (_, i) => (i < Math.min(cur.qualified, cur.goal) ? '●' : '○')).join(' ');

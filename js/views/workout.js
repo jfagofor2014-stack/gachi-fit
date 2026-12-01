@@ -1,7 +1,7 @@
 import { getAll, put, remove, uid } from '../db.js';
 import { estimate1RM, computePRs } from '../lib/calc.js';
 import { formatMinutes } from '../lib/duration.js';
-import { durationMinutes } from '../lib/timerange.js';
+import { durationMinutes, autoTimeRange, effectiveTimeRange, durationLineText } from '../lib/timerange.js';
 import { localDateStr } from '../lib/localdate.js';
 import { groupConsecutiveSets } from '../lib/groupSets.js';
 import { escapeHtml } from '../lib/html.js';
@@ -82,27 +82,60 @@ export async function renderWorkout(el, navigate, opts = {}) {
       <summary><strong>時間</strong></summary>
       <div class="row">
         <div class="field"><label>開始</label>
-          <input id="w-start" type="time" class="input" value="${todayWorkout && todayWorkout.startTime ? todayWorkout.startTime : ''}" /></div>
+          <input id="w-start" type="time" class="input" value="" /></div>
         <div class="field"><label>終了</label>
-          <input id="w-end" type="time" class="input" value="${todayWorkout && todayWorkout.endTime ? todayWorkout.endTime : ''}" /></div>
+          <input id="w-end" type="time" class="input" value="" /></div>
       </div>
-      <div id="w-dur" class="muted">${todayWorkout && todayWorkout.durationSec ? '所要: ' + formatMinutes(todayWorkout.durationSec) : '所要: —'}</div>
+      <div id="w-dur" class="muted"></div>
       <div class="field mt-2"><label>インターバル秒数</label>
         ${intervalSecsHtml(intervalChoices, defaultSec)}</div>
     </details>
 
     ${intervalBarHtml(defaultSec)}`;
 
-  // トレーニング時間（開始〜終了の手入力）
-  async function saveTimeRange() {
-    const start = el.querySelector('#w-start').value;
-    const end = el.querySelector('#w-end').value;
-    const mins = durationMinutes(start, end);
-    await patchTodayWorkout({ startTime: start, endTime: end, durationSec: mins * 60 });
-    el.querySelector('#w-dur').textContent = '所要: ' + (mins > 0 ? formatMinutes(mins * 60) : '—');
+  // トレーニング時間。手入力があればそれ、なければ今日のセットの記録時刻から自動
+  // 最新の今日の workout は patchTodayWorkout の返り値で持つ（画面を開いたときの todayWorkout は古くなる）
+  let timeWorkout = todayWorkout || null;
+  let todayWorkoutId = todayWorkout ? todayWorkout.id : null;
+  const startInput = el.querySelector('#w-start');
+  const endInput = el.querySelector('#w-end');
+  const durBox = el.querySelector('#w-dur');
+
+  // withInputs: 開始・終了の入力欄も書き換える（操作中の欄は触らない）
+  function refreshTimeFold(withInputs = true, force = false) {
+    const todaySets = todayWorkoutId ? allSets.filter((s) => s.workoutId === todayWorkoutId) : [];
+    const range = effectiveTimeRange(timeWorkout, todaySets);
+    if (withInputs) {
+      if (force || document.activeElement !== startInput) startInput.value = range ? range.startTime : '';
+      if (force || document.activeElement !== endInput) endInput.value = range ? range.endTime : '';
+    }
+    durBox.innerHTML = `<span>${escapeHtml(durationLineText(range, formatMinutes))}</span>`
+      + (range && range.manual ? ' <button type="button" class="btn" data-time-reset>自動に戻す</button>' : '');
   }
-  el.querySelector('#w-start').addEventListener('change', saveTimeRange);
-  el.querySelector('#w-end').addEventListener('change', saveTimeRange);
+
+  async function saveTimeRange() {
+    const start = startInput.value;
+    const end = endInput.value;
+    const mins = durationMinutes(start, end);
+    // 時刻ホイールを回して元の値に戻しただけなら、手入力として固定せず自動のままにする
+    const todaySets = todayWorkoutId ? allSets.filter((s) => s.workoutId === todayWorkoutId) : [];
+    const auto = autoTimeRange(todaySets);
+    const sameAsAuto = auto && start === auto.startTime && end === auto.endTime;
+    const w = await patchTodayWorkout(sameAsAuto
+      ? { startTime: '', endTime: '', durationSec: 0 }
+      : { startTime: start, endTime: end, durationSec: mins * 60 });
+    if (w.date === todayStr()) timeWorkout = w;
+    // 片方だけ入力中でも、入力欄は書き換えない
+    refreshTimeFold(false);
+  }
+  startInput.addEventListener('change', saveTimeRange);
+  endInput.addEventListener('change', saveTimeRange);
+  durBox.addEventListener('click', async (e) => {
+    if (!e.target.closest('[data-time-reset]')) return;
+    const w = await patchTodayWorkout({ startTime: '', endTime: '', durationSec: 0 });
+    if (w.date === todayStr()) timeWorkout = w;
+    refreshTimeFold(true, true);
+  });
 
   // 感想
   el.querySelector('#w-impression-save').addEventListener('click', async () => {
@@ -114,7 +147,6 @@ export async function renderWorkout(el, navigate, opts = {}) {
   // ---- 1セットずつ記録する ----
   let today = todayStr();
   let workouts = await getAll('workouts');
-  let todayWorkoutId = todayWorkout ? todayWorkout.id : null;
   const logState = loadLogState(today);
   let currentExId = null;
   let busy = false;
@@ -170,6 +202,8 @@ export async function renderWorkout(el, navigate, opts = {}) {
     if (now === today) return false;
     today = now;
     todayWorkoutId = null;
+    timeWorkout = null;
+    refreshTimeFold(true);
     Object.assign(logState, loadLogState(today));
     return true;
   }
@@ -236,6 +270,8 @@ export async function renderWorkout(el, navigate, opts = {}) {
         startRest();
         loadCard(exId);
       }
+      timeWorkout = workout;
+      refreshTimeFold(true);
       await renderToday(el, allExercises, reloadAfterEdit);
       await exPanel.refresh();
     } catch (e) {
@@ -254,6 +290,7 @@ export async function renderWorkout(el, navigate, opts = {}) {
     for (const k of Object.keys(prs)) delete prs[k];
     Object.assign(prs, computePRs(allSets));
     loadCard(currentExId);
+    refreshTimeFold(true);
     await renderToday(el, allExercises, reloadAfterEdit);
     await exPanel.refresh();
   }
@@ -358,19 +395,26 @@ export async function renderWorkout(el, navigate, opts = {}) {
     ? allSets.filter((s) => s.workoutId === todayWorkoutId && visibleIds().includes(s.exerciseId))
       .sort((a, b) => b.createdAt - a.createdAt)[0]
     : null;
+  // 今日すでにその部位を記録していれば、その部位で最後に記録した種目で開く
+  const lastTodayPart = homePart && !homePartCourse ? (lastToday && allSets
+    .filter((s) => s.workoutId === todayWorkoutId && visibleIds().includes(s.exerciseId)
+      && categoryKey(exById(s.exerciseId) || {}) === homePart)
+    .sort((a, b) => b.createdAt - a.createdAt)[0]) || null : null;
   const fromHome = Boolean(opts.initialCourseId) || Boolean(homePartCourse);
   if (logState.superset && !supersetActive()) { logState.superset = null; saveLogState(logState); }
   const startExId =
     (supersetActive() ? logState.superset.exerciseIds[logState.superset.index] || logState.superset.exerciseIds[0] : null)
     || (logState.drop && visibleIds().includes(logState.drop.exerciseId) ? logState.drop.exerciseId : null)
     || (fromHome ? firstCourseExercise() : null)
+    || (lastTodayPart ? lastTodayPart.exerciseId : null)
     || (partExercises.length ? sortByUsage(partExercises, exerciseUsage(allSets, workouts, today))[0].id : null)
     || (lastToday ? lastToday.exerciseId : null)
     || firstCourseExercise()
     || sortByUsage(exercises, exerciseUsage(allSets, workouts, today))[0].id;
+  refreshTimeFold(true);
   initIntervalBar(el, defaultSec);
   switchExercise(startExId);
-  if (partExercises.length) openSheet(homePart);
+  if (partExercises.length && !lastTodayPart) openSheet(homePart);
 
   await renderToday(el, allExercises, reloadAfterEdit);
 }

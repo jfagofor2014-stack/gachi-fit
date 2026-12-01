@@ -2,7 +2,7 @@
 import { categoryKey } from './volume.js';
 import { BODY_PARTS } from './constants.js';
 
-export const DEFAULT_ROTATION = ['胸', '肩', '背中', '腕'];
+export const DEFAULT_ROTATION = Object.freeze(['胸', '肩', '背中', '腕']);
 export const ROTATION_CHOICES = BODY_PARTS.filter((p) => p !== 'その他');
 
 const KEY = 'rotation_parts';
@@ -47,12 +47,15 @@ export function todaysPart({ rotation, sets, workouts, exercises, today }) {
   return { part: best, done: false };
 }
 
-export function normalizeRotation(value) {
-  const ok = Array.isArray(value)
+export function isValidRotation(value) {
+  return Array.isArray(value)
     && value.length >= 2
     && value.every((p) => ROTATION_CHOICES.includes(p))
     && new Set(value).size === value.length;
-  return ok ? value : DEFAULT_ROTATION;
+}
+
+export function normalizeRotation(value) {
+  return isValidRotation(value) ? [...value] : [...DEFAULT_ROTATION];
 }
 
 export function getRotation() {
@@ -60,14 +63,13 @@ export function getRotation() {
     const raw = localStorage.getItem(KEY);
     return normalizeRotation(raw == null ? null : JSON.parse(raw));
   } catch {
-    return DEFAULT_ROTATION;
+    return [...DEFAULT_ROTATION];
   }
 }
 
 export function setRotation(parts) {
   try {
-    const norm = normalizeRotation(parts);
-    if (norm !== parts) return; // 不正な値は保存しない
+    if (!isValidRotation(parts)) return; // 不正な値は保存しない
     localStorage.setItem(KEY, JSON.stringify(parts));
   } catch { /* 保存できなくても動作は続ける */ }
 }

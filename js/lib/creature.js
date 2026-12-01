@@ -150,16 +150,17 @@ function moodFor(weeks) {
 }
 
 // 今日（まだなら昨日）から1日ずつさかのぼって、DAY_SETS 以上の日が続いた日数。
-// お休み週の日は数えずに飛ばす。sessions は buildSessions の返り値
-export function streakDays({ sessions, today, restWeeks = [] }) {
+// お休み週の日は数えずに飛ばす。from があればその日より前は数えない。sessions は buildSessions の返り値
+export function streakDays({ sessions, today, restWeeks = [], from = null }) {
   if (!sessions.length) return 0;
   const bySet = new Map(sessions.map((s) => [s.date, s.sets]));
   const earliest = sessions.reduce((m, s) => (s.date < m ? s.date : m), sessions[0].date);
+  const floor = from && from > earliest ? from : earliest;
   const rest = new Set(restWeeks);
   const done = (d) => (bySet.get(d) || 0) >= DAY_SETS;
   let day = done(today) ? today : addDays(today, -1);
   let n = 0;
-  while (day >= earliest) {
+  while (day >= floor) {
     if (rest.has(weekStart(day))) { day = addDays(day, -1); continue; }
     if (!done(day)) break;
     n++;
@@ -213,6 +214,6 @@ export function computeCreature({ workouts, sets, exercises, startWeek, restWeek
     });
   }
 
-  const streak = streakDays({ sessions: sessionsAll, today, restWeeks });
+  const streak = streakDays({ sessions: sessionsAll, today, restWeeks, from: first });
   return { power, stage: stageFor(power), mood: moodFor(weeks), weeks, current: weeks[weeks.length - 1], streak };
 }
