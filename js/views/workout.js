@@ -358,19 +358,25 @@ export async function renderWorkout(el, navigate, opts = {}) {
     ? allSets.filter((s) => s.workoutId === todayWorkoutId && visibleIds().includes(s.exerciseId))
       .sort((a, b) => b.createdAt - a.createdAt)[0]
     : null;
+  // 今日すでにその部位を記録していれば、その部位で最後に記録した種目で開く
+  const lastTodayPart = homePart && !homePartCourse ? (lastToday && allSets
+    .filter((s) => s.workoutId === todayWorkoutId && visibleIds().includes(s.exerciseId)
+      && categoryKey(exById(s.exerciseId) || {}) === homePart)
+    .sort((a, b) => b.createdAt - a.createdAt)[0]) || null : null;
   const fromHome = Boolean(opts.initialCourseId) || Boolean(homePartCourse);
   if (logState.superset && !supersetActive()) { logState.superset = null; saveLogState(logState); }
   const startExId =
     (supersetActive() ? logState.superset.exerciseIds[logState.superset.index] || logState.superset.exerciseIds[0] : null)
     || (logState.drop && visibleIds().includes(logState.drop.exerciseId) ? logState.drop.exerciseId : null)
     || (fromHome ? firstCourseExercise() : null)
+    || (lastTodayPart ? lastTodayPart.exerciseId : null)
     || (partExercises.length ? sortByUsage(partExercises, exerciseUsage(allSets, workouts, today))[0].id : null)
     || (lastToday ? lastToday.exerciseId : null)
     || firstCourseExercise()
     || sortByUsage(exercises, exerciseUsage(allSets, workouts, today))[0].id;
   initIntervalBar(el, defaultSec);
   switchExercise(startExId);
-  if (partExercises.length) openSheet(homePart);
+  if (partExercises.length && !lastTodayPart) openSheet(homePart);
 
   await renderToday(el, allExercises, reloadAfterEdit);
 }

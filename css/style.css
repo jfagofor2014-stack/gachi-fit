@@ -145,8 +145,9 @@ body.has-interval-bar { padding-bottom: calc(170px + env(safe-area-inset-bottom)
 .creature-power { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: 8px 0 6px; }
 .creature-power-fill { height: 100%; background: var(--accent); border-radius: 999px; }
 .creature-week { margin-top: 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 700; }
-.creature-dots { letter-spacing: 4px; color: var(--accent); font-size: 20px; }
-.creature-day { display: inline-block; padding: 0 3px; margin: 0 1px; border-radius: 8px; border: 2px solid transparent; letter-spacing: 0; }
+.creature-dots { letter-spacing: 0; color: var(--accent); font-size: 20px; }
+.creature-day { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.2; padding: 0 3px; margin: 0 1px; border-radius: 8px; border: 2px solid transparent; letter-spacing: 0; }
+.cd-wd { font-size: 12px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
 .creature-day.today { border-color: var(--accent); }
 .creature-streak { margin-top: 8px; font-weight: 800; }
 .creature details { margin-top: 10px; }

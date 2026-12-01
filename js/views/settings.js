@@ -42,6 +42,7 @@ export async function renderSettings(el) {
       <p class="muted">タップで出し入れ（2部位以上）。上から順に回ります。</p>
       <div id="s-rot-chips" class="rot-chips"></div>
       <div id="s-rot-order"></div>
+      <div id="s-rot-msg" class="muted" aria-live="polite"></div>
     </div>
 
     <div class="card">
@@ -95,6 +96,7 @@ export async function renderSettings(el) {
 
   function renderRotation() {
     const rot = getRotation();
+    el.querySelector('#s-rot-msg').textContent = '';
     el.querySelector('#s-rot-chips').innerHTML = ROTATION_CHOICES.map((p) =>
       `<button type="button" class="chip-tag rot-chip${rot.includes(p) ? ' sel' : ''}" data-rot="${p}" aria-pressed="${rot.includes(p)}">${p}</button>`).join('');
     el.querySelector('#s-rot-order').innerHTML = rot.map((p, i) => `
@@ -108,7 +110,8 @@ export async function renderSettings(el) {
     el.querySelectorAll('#s-rot-chips [data-rot]').forEach((b) => b.addEventListener('click', () => {
       const cur = getRotation();
       const p = b.dataset.rot;
-      if (cur.includes(p)) { if (cur.length <= 2) return; setRotation(cur.filter((x) => x !== p)); }
+      if (cur.includes(p)) { if (cur.length <= 2) { el.querySelector('#s-rot-msg').textContent = 'ローテーションは2部位以上にしてください'; return; }
+        setRotation(cur.filter((x) => x !== p)); }
       else setRotation([...cur, p]);
       renderRotation();
     }));
